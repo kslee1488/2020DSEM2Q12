@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Vectors Interactive Solution | 空間向量互動詳解</title>
+
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- KaTeX CSS & JS for crisp LaTeX rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* Base typography & smooth scrolling */
+    body {
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Custom scrollbars for solution pane */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* 3D canvas container */
+    #viewport-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 70%, #020617 100%);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #three-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Floating 3D projected labels */
+    .label-3d {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      backdrop-filter: blur(4px);
+      transition: opacity 0.2s ease;
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    /* KaTeX overflow protection on mobile */
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 4px 0;
+      margin: 0.6em 0 !important;
+    }
+
+    /* Active card highlight transition */
+    .step-card {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .step-card.active-stage {
+      border-color: #4f46e5;
+      box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.14), 0 0 0 2px rgba(79, 70, 229, 0.18);
+    }
+
+    /* Range slider styling */
+    input[type="range"].lambda-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.35);
+      outline: none;
+    }
+    input[type="range"].lambda-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].lambda-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 flex items-center justify-center text-white font-extrabold text-lg shadow-md">
+          12
+        </div>
+        <div>
+          <h1 id="header-title" class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            3D Vectors &amp; Dihedral Angle — Interactive Solution
+          </h1>
+          <p id="header-subtitle" class="text-xs sm:text-sm text-slate-500">
+            Click any part below to animate its 3D geometry &amp; drag to orbit
+          </p>
+        </div>
+      </div>
+
+      <!-- Language Toggle & Quick Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button
+          id="lang-toggle-btn"
+          type="button"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          aria-label="Switch Language"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+          </svg>
+          <span id="lang-btn-text">繁體中文</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- ==================== LEFT/TOP: INTERACTIVE 3D STAGE ==================== -->
+    <section class="lg:col-span-6 xl:col-span-6 lg:sticky lg:top-20 flex flex-col gap-3">
+      <!-- 3D Viewport Card -->
+      <div class="rounded-2xl overflow-hidden border border-slate-800 shadow-xl bg-slate-950 flex flex-col">
+        <!-- Stage Tabs Bar -->
+        <div class="bg-slate-900/95 border-b border-slate-800 px-3 py-2.5 flex items-center gap-1.5 overflow-x-auto custom-scroll">
+          <button data-stage="given" class="stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer"></button>
+          <button data-stage="partA" class="stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer"></button>
+          <button data-stage="partB" class="stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer"></button>
+          <button data-stage="partCi" class="stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer"></button>
+          <button data-stage="partCii1" class="stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer"></button>
+          <button data-stage="partCii2" class="stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer"></button>
+        </div>
+
+        <!-- 3D Canvas Area -->
+        <div id="viewport-wrapper" class="h-[360px] sm:h-[440px] lg:h-[490px]">
+          <canvas id="three-canvas"></canvas>
+          <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+          <!-- Top-Left Live HUD Badge -->
+          <div id="hud-overlay" class="absolute top-3 left-3 max-w-[82%] sm:max-w-[70%] bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-slate-100 shadow-lg pointer-events-auto">
+            <div id="hud-title" class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-1"></div>
+            <div id="hud-math" class="text-xs sm:text-sm leading-relaxed text-slate-100"></div>
+          </div>
+
+          <!-- Top-Right Camera Quick Buttons -->
+          <div class="absolute top-3 right-3 flex flex-col gap-1.5 z-20">
+            <button id="btn-replay" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800/85 hover:bg-indigo-600 text-slate-100 text-xs font-semibold border border-slate-700 backdrop-blur-md transition flex items-center gap-1.5 cursor-pointer shadow">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span id="txt-replay">Replay</span>
+            </button>
+            <button id="btn-reset-cam" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800/85 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 backdrop-blur-md transition cursor-pointer shadow">
+              <span id="txt-reset-cam">Reset View</span>
+            </button>
+            <button id="btn-pq-cam" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500/90 hover:bg-amber-500 text-slate-950 text-xs font-bold border border-amber-300 backdrop-blur-md transition cursor-pointer shadow">
+              <span id="txt-pq-cam">View Along PQ</span>
+            </button>
+          </div>
+
+          <!-- Bottom Hint -->
+          <div id="drag-hint" class="absolute bottom-2.5 left-3 text-[11px] text-slate-400/90 bg-slate-950/60 px-2.5 py-1 rounded-full backdrop-blur-sm pointer-events-none">
+            Drag to rotate • Scroll / Pinch to zoom
+          </div>
+        </div>
+
+        <!-- Interactive Control Deck (Dynamic per stage) -->
+        <div id="control-deck" class="bg-slate-900 border-t border-slate-800 px-4 py-3 text-slate-200 flex flex-col gap-2.5">
+          <!-- Lambda Interactive Slider Row (Shown for c(i), c(ii)(1), c(ii)(2)) -->
+          <div id="lambda-controls" class="hidden flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-medium">
+                <span id="lbl-lambda-ctrl" class="text-sky-300 font-semibold">Parameter</span>
+                <span id="lambda-val-display" class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 font-mono text-sky-300"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-toggle-auto" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-xs font-semibold transition cursor-pointer">
+                  <span id="txt-auto-sweep">Animate λ</span>
+                </button>
+                <button id="btn-snap-exact" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-semibold transition cursor-pointer">
+                  <span id="txt-snap-exact">Snap λ = 2/9</span>
+                </button>
+              </div>
+            </div>
+            <input id="lambda-slider" type="range" min="-0.45" max="0.65" step="0.005" value="0.222" class="lambda-slider w-full" />
+            <div id="live-vector-metrics" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-950/70 rounded-xl p-2.5 border border-slate-800"></div>
+          </div>
+
+          <!-- Legend Bar -->
+          <div id="legend-bar" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] sm:text-xs text-slate-300"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== RIGHT/BOTTOM: PROBLEM & STEP-BY-STEP SOLUTIONS ==================== -->
+    <section class="lg:col-span-6 xl:col-span-6 flex flex-col gap-4 pb-10">
+
+      <!-- Original Question Card -->
+      <article id="card-given" data-stage="given" class="step-card bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span id="badge-question" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+            Question 12
+          </span>
+          <span id="badge-visualize-given" class="text-xs font-semibold text-indigo-600 flex items-center gap-1">
+            ● 3D Overview
+          </span>
+        </div>
+        <div id="question-body" class="text-sm sm:text-[15px] leading-relaxed text-slate-800 space-y-2.5"></div>
+      </article>
+
+      <!-- Part (a) Solution Card -->
+      <article id="card-partA" data-stage="partA" class="step-card bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm cursor-pointer">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center">(a)</span>
+            <h2 id="title-partA" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700" data-i18n-marks="2"></span>
+        </div>
+        <div id="content-partA" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 space-y-3"></div>
+      </article>
+
+      <!-- Part (b) Solution Card -->
+      <article id="card-partB" data-stage="partB" class="step-card bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm cursor-pointer">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center">(b)</span>
+            <h2 id="title-partB" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700" data-i18n-marks="2"></span>
+        </div>
+        <div id="content-partB" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 space-y-3"></div>
+      </article>
+
+      <!-- Part (c)(i) Solution Card -->
+      <article id="card-partCi" data-stage="partCi" class="step-card bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm cursor-pointer">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 font-bold text-xs flex items-center justify-center">(c)(i)</span>
+            <h2 id="title-partCi" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+          </div>
+          <span id="badge-interactive-ci" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700"></span>
+        </div>
+        <div id="content-partCi" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 space-y-3"></div>
+      </article>
+
+      <!-- Part (c)(ii)(1) Solution Card -->
+      <article id="card-partCii1" data-stage="partCii1" class="step-card bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm cursor-pointer">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 h-8 rounded-xl bg-violet-100 text-violet-700 font-bold text-xs flex items-center justify-center">(c)(ii)(1)</span>
+            <h2 id="title-partCii1" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+          </div>
+          <span id="badge-interactive-cii1" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700"></span>
+        </div>
+        <div id="content-partCii1" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 space-y-3"></div>
+      </article>
+
+      <!-- Part (c)(ii)(2) Solution Card -->
+      <article id="card-partCii2" data-stage="partCii2" class="step-card bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm cursor-pointer">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 h-8 rounded-xl bg-amber-100 text-amber-800 font-bold text-xs flex items-center justify-center">(c)(ii)(2)</span>
+            <h2 id="title-partCii2" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800" data-i18n-marks="8"></span>
+        </div>
+        <div id="content-partCii2" class="text-sm sm:text-[15px] leading-relaxed text-slate-700 space-y-3"></div>
+      </article>
+
+    </section>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. BILINGUAL CONTENT DICTIONARY (ENGLISH & TRADITIONAL CHINESE)
+       All mathematical expressions use LaTeX delimiters ($...$ and $$...$$).
+       ========================================================================= */
+    const I18N = {
+      en: {
+        headerTitle: "3D Vectors & Dihedral Angle — Interactive Solution",
+        headerSubtitle: "Click any step card to animate the 3D scene • Drag canvas to rotate",
+        langBtnText: "繁體中文",
+        replay: "Replay",
+        resetCam: "Reset View",
+        viewAlongPQ: "View Along PQ",
+        view3D: "3D Perspective",
+        dragHint: "Drag to rotate • Scroll / Pinch to zoom",
+        lblLambda: "Parameter $\\lambda$:",
+        autoSweep: "Animate λ",
+        pauseSweep: "Pause λ",
+        snapExact: "Snap λ = 2/9",
+        badgeQuestion: "Question 12 (Total: 12 marks)",
+        badgeOverview: "● Click to view 3D Overview",
+        badgeInteractiveCi: "Interactive λ Slider",
+        badgeInteractiveCii1: "Parallel Alignment",
+        marks2: "2 marks",
+        marks8: "Part (c): 8 marks",
+        tabs: {
+          given: "Overview",
+          partA: "(a) Cross Product",
+          partB: "(b) Area OPSR",
+          partCi: "(c)(i) NR ⊥ PQ",
+          partCii1: "(c)(ii)(1) λ & μ",
+          partCii2: "(c)(ii)(2) tan θ"
+        },
+        questionHTML: `
+          <p>Let $\\overrightarrow{OP} = \\mathbf{i} + \\mathbf{j} + 4\\mathbf{k}$ and $\\overrightarrow{OQ} = 5\\mathbf{i} - 7\\mathbf{j} - 4\\mathbf{k}$, where $O$ is the origin. $R$ is a point lying on $PQ$ such that $PR : RQ = 1 : 3$.</p>
+          <ul class="list-none pl-2 space-y-1.5 text-slate-700">
+            <li><span class="font-semibold text-slate-900">(a)</span> Find $\\overrightarrow{OP} \\times \\overrightarrow{OR}$. <span class="text-xs text-slate-400">(2 marks)</span></li>
+            <li><span class="font-semibold text-slate-900">(b)</span> Define $\\overrightarrow{OS} = \\overrightarrow{OP} + \\overrightarrow{OR}$. Find the area of the quadrilateral $OPSR$. <span class="text-xs text-slate-400">(2 marks)</span></li>
+            <li><span class="font-semibold text-slate-900">(c)</span> Let $N$ be a point such that $\\overrightarrow{ON} = \\lambda(\\overrightarrow{OP} \\times \\overrightarrow{OR})$, where $\\lambda$ is a real number.
+              <ul class="list-none pl-5 mt-1 space-y-1">
+                <li><span class="font-semibold">(i)</span> Is $\\overrightarrow{NR}$ perpendicular to $\\overrightarrow{PQ}$? Explain your answer.</li>
+                <li><span class="font-semibold">(ii)</span> Let $\\mu$ be a real number such that $\\overrightarrow{NQ}$ is parallel to $11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k}$.
+                  <ul class="list-none pl-5 mt-1 space-y-1">
+                    <li><span class="font-semibold">(1)</span> Find $\\lambda$ and $\\mu$.</li>
+                    <li><span class="font-semibold">(2)</span> Denote the angle between $\\triangle OPQ$ and $\\triangle NPQ$ by $\\theta$. Find $\\tan\\theta$. <span class="text-xs text-slate-400">(8 marks)</span></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        `,
+        titles: {
+          partA: "Find $\\overrightarrow{OP} \\times \\overrightarrow{OR}$",
+          partB: "Area of Quadrilateral $OPSR$",
+          partCi: "Is $\\overrightarrow{NR}$ Perpendicular to $\\overrightarrow{PQ}$?",
+          partCii1: "Find $\\lambda$ and $\\mu$",
+          partCii2: "Find $\\tan\\theta$ (Angle Between $\\triangle OPQ$ and $\\triangle NPQ$)"
+        },
+        solutions: {
+          partA: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 1: Find $\\overrightarrow{OR}$ using the Section Formula</p>
+              <p>Since $R$ lies on $PQ$ with $PR : RQ = 1 : 3$, we have:</p>
+              $$\\overrightarrow{OR} = \\frac{3\\overrightarrow{OP} + 1\\overrightarrow{OQ}}{1 + 3} = \\frac{3(\\mathbf{i} + \\mathbf{j} + 4\\mathbf{k}) + (5\\mathbf{i} - 7\\mathbf{j} - 4\\mathbf{k})}{4}$$
+              $$\\overrightarrow{OR} = \\frac{(3 + 5)\\mathbf{i} + (3 - 7)\\mathbf{j} + (12 - 4)\\mathbf{k}}{4} = \\frac{8\\mathbf{i} - 4\\mathbf{j} + 8\\mathbf{k}}{4} = 2\\mathbf{i} - \\mathbf{j} + 2\\mathbf{k}$$
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 2: Compute the Cross Product $\\overrightarrow{OP} \\times \\overrightarrow{OR}$</p>
+              $$\\overrightarrow{OP} \\times \\overrightarrow{OR} = \\begin{vmatrix} \\mathbf{i} & \\mathbf{j} & \\mathbf{k} \\\\ 1 & 1 & 4 \\\\ 2 & -1 & 2 \\end{vmatrix}$$
+              $$= \\big[(1)(2) - (4)(-1)\\big]\\mathbf{i} - \\big[(1)(2) - (4)(2)\\big]\\mathbf{j} + \\big[(1)(-1) - (1)(2)\\big]\\mathbf{k}$$
+              $$= (2 + 4)\\mathbf{i} - (2 - 8)\\mathbf{j} + (-1 - 2)\\mathbf{k} = 6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k}$$
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950 font-semibold">
+              Final Answer: $\\quad \\overrightarrow{OP} \\times \\overrightarrow{OR} = 6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k}$
+            </div>
+          `,
+          partB: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 1: Identify the Geometry of Quadrilateral $OPSR$</p>
+              <p>Given $\\overrightarrow{OS} = \\overrightarrow{OP} + \\overrightarrow{OR}$, we have:</p>
+              $$\\overrightarrow{PS} = \\overrightarrow{OS} - \\overrightarrow{OP} = \\overrightarrow{OR}$$
+              <p>Since $\\overrightarrow{PS} = \\overrightarrow{OR}$ (equal in magnitude and parallel), the quadrilateral $OPSR$ is a <strong>parallelogram</strong> with adjacent sides $\\overrightarrow{OP}$ and $\\overrightarrow{OR}$ (where $S$ has coordinates $(3, 0, 6)$).</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 2: Calculate the Area via the Magnitude of the Cross Product</p>
+              <p>The area of parallelogram $OPSR$ equals $|\\overrightarrow{OP} \\times \\overrightarrow{OR}|$:</p>
+              $$\\text{Area of } OPSR = |\\overrightarrow{OP} \\times \\overrightarrow{OR}| = |6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k}|$$
+              $$= \\sqrt{6^2 + 6^2 + (-3)^2} = \\sqrt{36 + 36 + 9} = \\sqrt{81} = 9$$
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-semibold">
+              Final Answer: $\\quad \\text{Area of quadrilateral } OPSR = 9$ (sq. units)
+            </div>
+          `,
+          partCi: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 1: Express $\\overrightarrow{PQ}$ and $\\overrightarrow{NR}$ in Component Form</p>
+              $$\\overrightarrow{PQ} = \\overrightarrow{OQ} - \\overrightarrow{OP} = (5 - 1)\\mathbf{i} + (-7 - 1)\\mathbf{j} + (-4 - 4)\\mathbf{k} = 4\\mathbf{i} - 8\\mathbf{j} - 8\\mathbf{k}$$
+              $$\\overrightarrow{ON} = \\lambda(\\overrightarrow{OP} \\times \\overrightarrow{OR}) = 6\\lambda\\mathbf{i} + 6\\lambda\\mathbf{j} - 3\\lambda\\mathbf{k}$$
+              $$\\overrightarrow{NR} = \\overrightarrow{OR} - \\overrightarrow{ON} = (2 - 6\\lambda)\\mathbf{i} + (-1 - 6\\lambda)\\mathbf{j} + (2 + 3\\lambda)\\mathbf{k}$$
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 2: Evaluate the Dot Product $\\overrightarrow{NR} \\cdot \\overrightarrow{PQ}$</p>
+              $$\\overrightarrow{NR} \\cdot \\overrightarrow{PQ} = (2 - 6\\lambda)(4) + (-1 - 6\\lambda)(-8) + (2 + 3\\lambda)(-8)$$
+              $$= (8 - 24\\lambda) + (8 + 48\\lambda) + (-16 - 24\\lambda) = 0$$
+              <p class="mt-2 text-xs sm:text-sm text-slate-600"><em>Geometric Insight:</em> Notice that $\\overrightarrow{OR} \\cdot \\overrightarrow{PQ} = (2)(4) + (-1)(-8) + (2)(-8) = 0$, so $\\overrightarrow{OR} \\perp \\overrightarrow{PQ}$. Also, $\\overrightarrow{ON} \\perp \\text{plane } OPQ$, so $\\overrightarrow{ON} \\perp \\overrightarrow{PQ}$. Moreover, since $|\\overrightarrow{NR}|^2 = |\\overrightarrow{OR}|^2 + |\\overrightarrow{ON}|^2 = 9 + 81\\lambda^2 \\ge 9 > 0$, both $\\overrightarrow{NR}$ and $\\overrightarrow{PQ}$ are non-zero vectors.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 font-semibold">
+              Conclusion: <strong>Yes</strong>, $\\overrightarrow{NR}$ is perpendicular to $\\overrightarrow{PQ}$ for all $\\lambda \\in \\mathbb{R}$ (drag the $\\lambda$ slider in the 3D view to verify!).
+            </div>
+          `,
+          partCii1: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 1: Find $\\overrightarrow{NQ}$ in terms of $\\lambda$</p>
+              $$\\overrightarrow{NQ} = \\overrightarrow{OQ} - \\overrightarrow{ON} = (5 - 6\\lambda)\\mathbf{i} + (-7 - 6\\lambda)\\mathbf{j} + (-4 + 3\\lambda)\\mathbf{k}$$
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 2: Use the Parallel Vector Condition to Solve for $\\lambda$ and $\\mu$</p>
+              <p>Since $\\overrightarrow{NQ}$ is parallel to $11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k}$, there exists a non-zero real scalar $t$ such that $\\overrightarrow{NQ} = t(11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k})$. Comparing the $\\mathbf{i}$- and $\\mathbf{k}$-components:</p>
+              $$\\frac{5 - 6\\lambda}{11} = \\frac{-4 + 3\\lambda}{-10}$$
+              $$-10(5 - 6\\lambda) = 11(-4 + 3\\lambda)$$
+              $$-50 + 60\\lambda = -44 + 33\\lambda \\implies 27\\lambda = 6 \\implies \\lambda = \\frac{2}{9}$$
+              <p class="mt-2">Substitute $\\lambda = \\frac{2}{9}$ back into $\\overrightarrow{NQ}$:</p>
+              $$\\overrightarrow{NQ} = \\left(5 - \\frac{4}{3}\\right)\\mathbf{i} + \\left(-7 - \\frac{4}{3}\\right)\\mathbf{j} + \\left(-4 + \\frac{2}{3}\\right)\\mathbf{k} = \\frac{11}{3}\\mathbf{i} - \\frac{25}{3}\\mathbf{j} - \\frac{10}{3}\\mathbf{k} = \\frac{1}{3}(11\\mathbf{i} - 25\\mathbf{j} - 10\\mathbf{k})$$
+              <p>Comparing coefficients with $11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k}$ gives $\\mu = -25$.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-violet-950 font-semibold">
+              Final Answer: $\\quad \\lambda = \\dfrac{2}{9}, \\quad \\mu = -25$
+            </div>
+          `,
+          partCii2: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 1: Identify the Dihedral Angle $\\theta$</p>
+              <p>The line of intersection of $\\triangle OPQ$ and $\\triangle NPQ$ is $PQ$, with $R$ lying on $PQ$. From (c)(i), we established:</p>
+              <ul class="list-disc pl-5 mt-1 space-y-1">
+                <li>$\\overrightarrow{OR} \\perp \\overrightarrow{PQ}$ (since $\\overrightarrow{OR} \\cdot \\overrightarrow{PQ} = 0$, and $OR$ lies in $\\triangle OPQ$),</li>
+                <li>$\\overrightarrow{NR} \\perp \\overrightarrow{PQ}$ (and $NR$ lies in $\\triangle NPQ$).</li>
+              </ul>
+              <p class="mt-1.5">Hence, the angle between $\\triangle OPQ$ and $\\triangle NPQ$ is $\\theta = \\angle ORN$.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">Step 2: Use Right-Angled $\\triangle NOR$ to Compute $\\tan\\theta$</p>
+              <p>Since $\\overrightarrow{ON} = \\lambda(\\overrightarrow{OP} \\times \\overrightarrow{OR})$ is perpendicular to $\\overrightarrow{OR}$, we have $\\angle NOR = 90^\\circ$.</p>
+              <p class="mt-1">Compute the two perpendicular sides of $\\triangle NOR$:</p>
+              $$ON = |\\overrightarrow{ON}| = \\left|\\frac{2}{9}(\\overrightarrow{OP} \\times \\overrightarrow{OR})\\right| = \\frac{2}{9} \\times 9 = 2$$
+              $$OR = |\\overrightarrow{OR}| = \\sqrt{2^2 + (-1)^2 + 2^2} = \\sqrt{9} = 3$$
+              <p class="mt-1">Therefore, in the right-angled triangle $\\triangle NOR$:</p>
+              $$\\tan\\theta = \\tan(\\angle ORN) = \\frac{ON}{OR} = \\frac{2}{3}$$
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">
+              Final Answer: $\\quad \\tan\\theta = \\dfrac{2}{3} \\quad (\\theta \\approx 33.69^\\circ)$
+            </div>
+          `
+        },
+        hud: {
+          given: {
+            title: "3D Setup & Point R",
+            math: "$\\overrightarrow{OP}=(1,1,4),\\; \\overrightarrow{OQ}=(5,-7,-4),\\; PR:RQ=1:3 \\Rightarrow R(2,-1,2)$"
+          },
+          partA: {
+            title: "Part (a) • Cross Product",
+            math: "$\\overrightarrow{OP} \\times \\overrightarrow{OR} = 6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k} \\perp \\text{plane } OPQ$"
+          },
+          partB: {
+            title: "Part (b) • Parallelogram OPSR",
+            math: "$\\overrightarrow{OS} = \\overrightarrow{OP} + \\overrightarrow{OR} = (3,0,6),\\quad \\text{Area} = |\\overrightarrow{OP}\\times\\overrightarrow{OR}| = 9$"
+          },
+          partCi: {
+            title: "Part (c)(i) • Theorem of 3 Perpendiculars",
+            math: "$\\overrightarrow{ON} \\perp \\text{plane } OPQ$ & $\\overrightarrow{OR} \\perp \\overrightarrow{PQ} \\implies \\overrightarrow{NR} \\cdot \\overrightarrow{PQ} = 0$"
+          },
+          partCii1: {
+            title: "Part (c)(ii)(1) • Parallel Vector Alignment",
+            math: "$\\overrightarrow{NQ} \\parallel 11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k} \\iff \\lambda = \\frac{2}{9},\\; \\mu = -25$"
+          },
+          partCii2: {
+            title: "Part (c)(ii)(2) • Dihedral Angle θ = ∠ORN",
+            math: "$\\angle NOR = 90^\\circ,\\; ON = 2,\\; OR = 3 \\implies \\tan\\theta = \\frac{ON}{OR} = \\frac{2}{3}$"
+          }
+        },
+        legend: {
+          OP: "OP (1,1,4)",
+          OQ: "OQ (5,-7,-4)",
+          OR: "OR (2,-1,2)",
+          cross: "OP × OR (6,6,-3)",
+          OS: "Parallelogram OPSR (Area = 9)",
+          NR: "NR ⊥ PQ (Always 90°)",
+          NQ: "NQ & Target Direction",
+          planes: "△OPQ vs △NPQ (tan θ = 2/3)"
+        }
+      },
+
+      zh: {
+        headerTitle: "空間向量與兩平面交角 — 互動詳解",
+        headerSubtitle: "點擊下方任意步驟即可播放 3D 動畫 • 拖曳畫面可旋轉視角",
+        langBtnText: "English",
+        replay: "重播動畫",
+        resetCam: "重設視角",
+        viewAlongPQ: "沿 PQ 方向觀察",
+        view3D: "3D 立體視角",
+        dragHint: "拖曳旋轉視角 • 滾輪 / 雙指縮放",
+        lblLambda: "參數 $\\lambda$：",
+        autoSweep: "自動動畫 λ",
+        pauseSweep: "暫停動畫",
+        snapExact: "鎖定 λ = 2/9",
+        badgeQuestion: "第 12 題（總分：12 分）",
+        badgeOverview: "● 點擊檢視 3D 題目全貌",
+        badgeInteractiveCi: "可拖動 λ 滑桿驗證",
+        badgeInteractiveCii1: "平行向量對齊動畫",
+        marks2: "2 分",
+        marks8: "(c) 部共 8 分",
+        tabs: {
+          given: "題目全貌",
+          partA: "(a) 向量積",
+          partB: "(b) OPSR 面積",
+          partCi: "(c)(i) NR ⊥ PQ",
+          partCii1: "(c)(ii)(1) 求 λ, μ",
+          partCii2: "(c)(ii)(2) 求 tan θ"
+        },
+        questionHTML: `
+          <p>設 $\\overrightarrow{OP} = \\mathbf{i} + \\mathbf{j} + 4\\mathbf{k}$ 及 $\\overrightarrow{OQ} = 5\\mathbf{i} - 7\\mathbf{j} - 4\\mathbf{k}$，其中 $O$ 為原點。$R$ 為 $PQ$ 上的一點使得 $PR : RQ = 1 : 3$。</p>
+          <ul class="list-none pl-2 space-y-1.5 text-slate-700">
+            <li><span class="font-semibold text-slate-900">(a)</span> 求 $\\overrightarrow{OP} \\times \\overrightarrow{OR}$。 <span class="text-xs text-slate-400">（2 分）</span></li>
+            <li><span class="font-semibold text-slate-900">(b)</span> 定義 $\\overrightarrow{OS} = \\overrightarrow{OP} + \\overrightarrow{OR}$。求四邊形 $OPSR$ 的面積。 <span class="text-xs text-slate-400">（2 分）</span></li>
+            <li><span class="font-semibold text-slate-900">(c)</span> 設 $N$ 為一點使得 $\\overrightarrow{ON} = \\lambda(\\overrightarrow{OP} \\times \\overrightarrow{OR})$，其中 $\\lambda$ 為一實數。
+              <ul class="list-none pl-5 mt-1 space-y-1">
+                <li><span class="font-semibold">(i)</span> $\\overrightarrow{NR}$ 是否垂直於 $\\overrightarrow{PQ}$？試解釋你的答案。</li>
+                <li><span class="font-semibold">(ii)</span> 設 $\\mu$ 為一實數使得 $\\overrightarrow{NQ}$ 平行於 $11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k}$。
+                  <ul class="list-none pl-5 mt-1 space-y-1">
+                    <li><span class="font-semibold">(1)</span> 求 $\\lambda$ 及 $\\mu$。</li>
+                    <li><span class="font-semibold">(2)</span> 以 $\\theta$ 記 $\\triangle OPQ$ 與 $\\triangle NPQ$ 之間的交角。求 $\\tan\\theta$。 <span class="text-xs text-slate-400">（8 分）</span></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        `,
+        titles: {
+          partA: "求 $\\overrightarrow{OP} \\times \\overrightarrow{OR}$",
+          partB: "求四邊形 $OPSR$ 的面積",
+          partCi: "$\\overrightarrow{NR}$ 是否垂直於 $\\overrightarrow{PQ}$？",
+          partCii1: "求 $\\lambda$ 及 $\\mu$",
+          partCii2: "求 $\\tan\\theta$（$\\triangle OPQ$ 與 $\\triangle NPQ$ 之間的交角）"
+        },
+        solutions: {
+          partA: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 1：利用分點公式求 $\\overrightarrow{OR}$</p>
+              <p>由於 $R$ 位於線段 $PQ$ 上，且 $PR : RQ = 1 : 3$，由分點公式可得：</p>
+              $$\\overrightarrow{OR} = \\frac{3\\overrightarrow{OP} + 1\\overrightarrow{OQ}}{1 + 3} = \\frac{3(\\mathbf{i} + \\mathbf{j} + 4\\mathbf{k}) + (5\\mathbf{i} - 7\\mathbf{j} - 4\\mathbf{k})}{4}$$
+              $$\\overrightarrow{OR} = \\frac{(3 + 5)\\mathbf{i} + (3 - 7)\\mathbf{j} + (12 - 4)\\mathbf{k}}{4} = \\frac{8\\mathbf{i} - 4\\mathbf{j} + 8\\mathbf{k}}{4} = 2\\mathbf{i} - \\mathbf{j} + 2\\mathbf{k}$$
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 2：計算向量積（叉積）$\\overrightarrow{OP} \\times \\overrightarrow{OR}$</p>
+              $$\\overrightarrow{OP} \\times \\overrightarrow{OR} = \\begin{vmatrix} \\mathbf{i} & \\mathbf{j} & \\mathbf{k} \\\\ 1 & 1 & 4 \\\\ 2 & -1 & 2 \\end{vmatrix}$$
+              $$= \\big[(1)(2) - (4)(-1)\\big]\\mathbf{i} - \\big[(1)(2) - (4)(2)\\big]\\mathbf{j} + \\big[(1)(-1) - (1)(2)\\big]\\mathbf{k}$$
+              $$= (2 + 4)\\mathbf{i} - (2 - 8)\\mathbf{j} + (-1 - 2)\\mathbf{k} = 6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k}$$
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950 font-semibold">
+              最終答案：$\\quad \\overrightarrow{OP} \\times \\overrightarrow{OR} = 6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k}$
+            </div>
+          `,
+          partB: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 1：判斷四邊形 $OPSR$ 的幾何形狀</p>
+              <p>已知 $\\overrightarrow{OS} = \\overrightarrow{OP} + \\overrightarrow{OR}$，可得：</p>
+              $$\\overrightarrow{PS} = \\overrightarrow{OS} - \\overrightarrow{OP} = \\overrightarrow{OR}$$
+              <p>由於 $\\overrightarrow{PS} = \\overrightarrow{OR}$（長度相等且方向平行），故四邊形 $OPSR$ 是一個以 $\\overrightarrow{OP}$ 與 $\\overrightarrow{OR}$ 為鄰邊的<strong>平行四邊形</strong>（其中 $S$ 點坐標為 $(3, 0, 6)$）。</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 2：利用向量積的模計算面積</p>
+              <p>平行四邊形 $OPSR$ 的面積等於 $|\\overrightarrow{OP} \\times \\overrightarrow{OR}|$：</p>
+              $$\\text{四邊形 } OPSR \\text{ 的面積} = |\\overrightarrow{OP} \\times \\overrightarrow{OR}| = |6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k}|$$
+              $$= \\sqrt{6^2 + 6^2 + (-3)^2} = \\sqrt{36 + 36 + 9} = \\sqrt{81} = 9$$
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 font-semibold">
+              最終答案：$\\quad$ 四邊形 $OPSR$ 的面積 $= 9$（平方單位）
+            </div>
+          `,
+          partCi: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 1：以分量形式表示 $\\overrightarrow{PQ}$ 及 $\\overrightarrow{NR}$</p>
+              $$\\overrightarrow{PQ} = \\overrightarrow{OQ} - \\overrightarrow{OP} = (5 - 1)\\mathbf{i} + (-7 - 1)\\mathbf{j} + (-4 - 4)\\mathbf{k} = 4\\mathbf{i} - 8\\mathbf{j} - 8\\mathbf{k}$$
+              $$\\overrightarrow{ON} = \\lambda(\\overrightarrow{OP} \\times \\overrightarrow{OR}) = 6\\lambda\\mathbf{i} + 6\\lambda\\mathbf{j} - 3\\lambda\\mathbf{k}$$
+              $$\\overrightarrow{NR} = \\overrightarrow{OR} - \\overrightarrow{ON} = (2 - 6\\lambda)\\mathbf{i} + (-1 - 6\\lambda)\\mathbf{j} + (2 + 3\\lambda)\\mathbf{k}$$
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 2：計算數量積（點積）$\\overrightarrow{NR} \\cdot \\overrightarrow{PQ}$</p>
+              $$\\overrightarrow{NR} \\cdot \\overrightarrow{PQ} = (2 - 6\\lambda)(4) + (-1 - 6\\lambda)(-8) + (2 + 3\\lambda)(-8)$$
+              $$= (8 - 24\\lambda) + (8 + 48\\lambda) + (-16 - 24\\lambda) = 0$$
+              <p class="mt-2 text-xs sm:text-sm text-slate-600"><em>幾何直觀（三垂線定理）：</em>留意 $\\overrightarrow{OR} \\cdot \\overrightarrow{PQ} = (2)(4) + (-1)(-8) + (2)(-8) = 0$，即 $\\overrightarrow{OR} \\perp \\overrightarrow{PQ}$；同時 $\\overrightarrow{ON} \\perp \\text{平面 } OPQ$，故 $\\overrightarrow{ON} \\perp \\overrightarrow{PQ}$。又因 $|\\overrightarrow{NR}|^2 = |\\overrightarrow{OR}|^2 + |\\overrightarrow{ON}|^2 = 9 + 81\\lambda^2 \\ge 9 > 0$，兩者均為非零向量。</p>
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 font-semibold">
+              結論：<strong>是</strong>，對任意實數 $\\lambda$，$\\overrightarrow{NR}$ 均垂直於 $\\overrightarrow{PQ}$（可在左側 3D 畫面拖動 $\\lambda$ 滑桿即時觀察！）。
+            </div>
+          `,
+          partCii1: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 1：以 $\\lambda$ 表示 $\\overrightarrow{NQ}$</p>
+              $$\\overrightarrow{NQ} = \\overrightarrow{OQ} - \\overrightarrow{ON} = (5 - 6\\lambda)\\mathbf{i} + (-7 - 6\\lambda)\\mathbf{j} + (-4 + 3\\lambda)\\mathbf{k}$$
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 2：利用向量平行條件求解 $\\lambda$ 與 $\\mu$</p>
+              <p>由於 $\\overrightarrow{NQ}$ 平行於 $11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k}$，存在非零實數 $t$ 使 $\\overrightarrow{NQ} = t(11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k})$。比較 $\\mathbf{i}$ 與 $\\mathbf{k}$ 的分量比例：</p>
+              $$\\frac{5 - 6\\lambda}{11} = \\frac{-4 + 3\\lambda}{-10}$$
+              $$-10(5 - 6\\lambda) = 11(-4 + 3\\lambda)$$
+              $$-50 + 60\\lambda = -44 + 33\\lambda \\implies 27\\lambda = 6 \\implies \\lambda = \\frac{2}{9}$$
+              <p class="mt-2">將 $\\lambda = \\frac{2}{9}$ 代回 $\\overrightarrow{NQ}$：</p>
+              $$\\overrightarrow{NQ} = \\left(5 - \\frac{4}{3}\\right)\\mathbf{i} + \\left(-7 - \\frac{4}{3}\\right)\\mathbf{j} + \\left(-4 + \\frac{2}{3}\\right)\\mathbf{k} = \\frac{11}{3}\\mathbf{i} - \\frac{25}{3}\\mathbf{j} - \\frac{10}{3}\\mathbf{k} = \\frac{1}{3}(11\\mathbf{i} - 25\\mathbf{j} - 10\\mathbf{k})$$
+              <p>比較 $11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k}$ 的係數，可得 $\\mu = -25$。</p>
+            </div>
+            <div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-violet-950 font-semibold">
+              最終答案：$\\quad \\lambda = \\dfrac{2}{9}, \\quad \\mu = -25$
+            </div>
+          `,
+          partCii2: `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 1：找出兩平面的交角 $\\theta$</p>
+              <p>$\\triangle OPQ$ 與 $\\triangle NPQ$ 的交線為 $PQ$，而點 $R$ 位於 $PQ$ 上。由 (c)(i) 已知：</p>
+              <ul class="list-disc pl-5 mt-1 space-y-1">
+                <li>$\\overrightarrow{OR} \\perp \\overrightarrow{PQ}$（因 $\\overrightarrow{OR} \\cdot \\overrightarrow{PQ} = 0$，且 $OR$ 在 $\\triangle OPQ$ 內），</li>
+                <li>$\\overrightarrow{NR} \\perp \\overrightarrow{PQ}$（且 $NR$ 在 $\\triangle NPQ$ 內）。</li>
+              </ul>
+              <p class="mt-1.5">因此，$\\triangle OPQ$ 與 $\\triangle NPQ$ 之間的交角即為 $\\theta = \\angle ORN$。</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p class="font-semibold text-slate-900 mb-1">步驟 2：在直角三角形 $\\triangle NOR$ 中求 $\\tan\\theta$</p>
+              <p>因為 $\\overrightarrow{ON} = \\lambda(\\overrightarrow{OP} \\times \\overrightarrow{OR})$ 垂直於 $\\overrightarrow{OR}$，所以 $\\angle NOR = 90^\\circ$。</p>
+              <p class="mt-1">計算直角 $\\triangle NOR$ 的兩條直角邊長：</p>
+              $$ON = |\\overrightarrow{ON}| = \\left|\\frac{2}{9}(\\overrightarrow{OP} \\times \\overrightarrow{OR})\\right| = \\frac{2}{9} \\times 9 = 2$$
+              $$OR = |\\overrightarrow{OR}| = \\sqrt{2^2 + (-1)^2 + 2^2} = \\sqrt{9} = 3$$
+              <p class="mt-1">因此在直角三角形 $\\triangle NOR$ 中：</p>
+              $$\\tan\\theta = \\tan(\\angle ORN) = \\frac{ON}{OR} = \\frac{2}{3}$$
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">
+              最終答案：$\\quad \\tan\\theta = \\dfrac{2}{3} \\quad (\\theta \\approx 33.69^\\circ)$
+            </div>
+          `
+        },
+        hud: {
+          given: {
+            title: "空間點位與分點 R",
+            math: "$\\overrightarrow{OP}=(1,1,4),\\; \\overrightarrow{OQ}=(5,-7,-4),\\; PR:RQ=1:3 \\Rightarrow R(2,-1,2)$"
+          },
+          partA: {
+            title: "(a) 部 • 向量積（法向量）",
+            math: "$\\overrightarrow{OP} \\times \\overrightarrow{OR} = 6\\mathbf{i} + 6\\mathbf{j} - 3\\mathbf{k} \\perp \\text{平面 } OPQ$"
+          },
+          partB: {
+            title: "(b) 部 • 平行四邊形 OPSR",
+            math: "$\\overrightarrow{OS} = \\overrightarrow{OP} + \\overrightarrow{OR} = (3,0,6),\\quad \\text{面積} = |\\overrightarrow{OP}\\times\\overrightarrow{OR}| = 9$"
+          },
+          partCi: {
+            title: "(c)(i) 部 • 三垂線定理動態驗證",
+            math: "$\\overrightarrow{ON} \\perp \\text{平面 } OPQ$ 且 $\\overrightarrow{OR} \\perp \\overrightarrow{PQ} \\implies \\overrightarrow{NR} \\cdot \\overrightarrow{PQ} = 0$"
+          },
+          partCii1: {
+            title: "(c)(ii)(1) 部 • 向量平行對齊",
+            math: "$\\overrightarrow{NQ} \\parallel 11\\mathbf{i} + \\mu\\mathbf{j} - 10\\mathbf{k} \\iff \\lambda = \\frac{2}{9},\\; \\mu = -25$"
+          },
+          partCii2: {
+            title: "(c)(ii)(2) 部 • 兩平面交角 θ = ∠ORN",
+            math: "$\\angle NOR = 90^\\circ,\\; ON = 2,\\; OR = 3 \\implies \\tan\\theta = \\frac{ON}{OR} = \\frac{2}{3}$"
+          }
+        },
+        legend: {
+          OP: "OP (1,1,4)",
+          OQ: "OQ (5,-7,-4)",
+          OR: "OR (2,-1,2)",
+          cross: "OP × OR (6,6,-3)",
+          OS: "平行四邊形 OPSR (面積 = 9)",
+          NR: "NR ⊥ PQ (恆為 90°)",
+          NQ: "NQ 與目標方向向量",
+          planes: "△OPQ 與 △NPQ (tan θ = 2/3)"
+        }
+      }
+    };
+
+    /* =========================================================================
+       2. APPLICATION STATE & EXACT MATHEMATICAL CONSTANTS
+       ========================================================================= */
+    const state = {
+      lang: "en",
+      stage: "given",        // 'given' | 'partA' | 'partB' | 'partCi' | 'partCii1' | 'partCii2'
+      lambda: 2 / 9,
+      autoSweep: false,
+      sweepPhase: 0,
+      animProgress: 0,       // 0 -> 1 stage entrance animation
+      pqAlignedView: false
+    };
+
+    // Exact Math Vectors (x, y, z)
+    const MATH = {
+      O: { x: 0, y: 0, z: 0 },
+      P: { x: 1, y: 1, z: 4 },
+      Q: { x: 5, y: -7, z: -4 },
+      R: { x: 2, y: -1, z: 2 },
+      S: { x: 3, y: 0, z: 6 },
+      CROSS: { x: 6, y: 6, z: -3 },
+      PQ: { x: 4, y: -8, z: -8 },
+      EXACT_LAMBDA: 2 / 9
+    };
+
+    // Right-handed map from standard Math (x, y, z with z UP) -> Three.js (X=y, Y=z, Z=x)
+    // Determinant = +1: preserves lengths, angles, and cross-product right-hand rule!
+    function to3D(v) {
+      return new THREE.Vector3(v.y, v.z, v.x);
+    }
+
+    function lerpVec3(a, b, t) {
+      return new THREE.Vector3().lerpVectors(a, b, t);
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
+    }
+
+    /* =========================================================================
+       3. KATEX RENDERING HELPER
+       ========================================================================= */
+    function renderMathIn(el) {
+      if (!el || typeof renderMathInElement !== "function") return;
+      try {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ],
+          throwOnError: false
+        });
+      } catch (err) {
+        console.warn("KaTeX render warning:", err);
+      }
+    }
+
+    /* =========================================================================
+       4. THREE.JS 3D SCENE SETUP & CUSTOM ORBIT CONTROLS
+       ========================================================================= */
+    let scene, camera, renderer, canvasEl, wrapperEl, labelsLayerEl;
+    let sceneReady = false;
+
+    // Camera Orbit State (Spherical around target)
+    const camOrbit = {
+      target: new THREE.Vector3(-0.6, 0.5, 1.5),
+      desiredTarget: new THREE.Vector3(-0.6, 0.5, 1.5),
+      radius: 17.5,
+      desiredRadius: 17.5,
+      theta: 0.72,        // Azimuth
+      desiredTheta: 0.72,
+      phi: 1.15,          // Polar from +Y
+      desiredPhi: 1.15,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      pinchDist: 0
+    };
+
+    // Camera Presets for each stage
+    const CAM_PRESETS = {
+      given:    { target: to3D({ x: 2.2, y: -1.8, z: 0.6 }), radius: 17.5, theta: 0.78, phi: 1.12 },
+      partA:    { target: to3D({ x: 2.0, y: 1.2, z: 1.0 }),  radius: 16.5, theta: 0.58, phi: 1.08 },
+      partB:    { target: to3D({ x: 1.5, y: 0.0, z: 2.8 }),  radius: 13.5, theta: 0.88, phi: 1.15 },
+      partCi:   { target: to3D({ x: 2.0, y: -1.2, z: 0.6 }), radius: 16.5, theta: 0.65, phi: 1.05 },
+      partCii1: { target: to3D({ x: 2.6, y: -2.0, z: -0.8 }),radius: 17.5, theta: 0.52, phi: 1.18 },
+      partCii2: { target: to3D({ x: 1.8, y: -1.2, z: 0.6 }), radius: 14.5, theta: 1.25, phi: 0.98 },
+      // Special edge-on view looking straight down line PQ from P toward Q!
+      alongPQ:  { target: to3D(MATH.R), radius: 11.5, theta: Math.atan2(2, -1), phi: Math.acos(2 / 3) }
+    };
+
+    // Scene Object References
+    const objs = {
+      points: {},
+      arrows: {},
+      lines: {},
+      meshes: {},
+      groups: {},
+      labels: []
+    };
+
+    // Helper: Create a sleek 3D vector (cylinder shaft + cone head)
+    function createVectorArrow(colorHex, radius = 0.055) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: 0.35,
+        metalness: 0.15,
+        emissive: colorHex,
+        emissiveIntensity: 0.18
+      });
+
+      const shaftGeo = new THREE.CylinderGeometry(radius, radius, 1, 16);
+      shaftGeo.translate(0, 0.5, 0);
+      const shaft = new THREE.Mesh(shaftGeo, mat);
+
+      const headGeo = new THREE.ConeGeometry(radius * 2.7, 0.42, 18);
+      headGeo.translate(0, 0.21, 0);
+      const head = new THREE.Mesh(headGeo, mat);
+
+      group.add(shaft);
+      group.add(head);
+      group.userData = { shaft, head, mat };
+      return group;
+    }
+
+    function updateVectorArrow(arrow, start, end) {
+      const dir = new THREE.Vector3().subVectors(end, start);
+      const len = dir.length();
+      if (len < 0.001) {
+        arrow.visible = false;
+        return;
+      }
+      arrow.position.copy(start);
+      const up = new THREE.Vector3(0, 1, 0);
+      arrow.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+
+      const headLen = Math.min(0.42, len * 0.45);
+      const shaftLen = Math.max(0.001, len - headLen);
+
+      arrow.userData.shaft.scale.set(1, shaftLen, 1);
+      arrow.userData.head.position.set(0, shaftLen, 0);
+      arrow.userData.head.scale.set(1, headLen / 0.42, 1);
+    }
+
+    // Helper: Create a glowing point sphere
+    function createPointSphere(colorHex, size = 0.16) {
+      const geo = new THREE.SphereGeometry(size, 24, 24);
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.4,
+        roughness: 0.25
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    // Helper: Create a line segment
+    function createSegment(colorHex, dashed = false) {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(),
+        new THREE.Vector3(0, 1, 0)
+      ]);
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.25, gapSize: 0.16, transparent: true, opacity: 0.85 })
+        : new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
+      const line = new THREE.Line(geo, mat);
+      line.userData.dashed = dashed;
+      return line;
+    }
+
+    function updateSegment(line, a, b) {
+      const pos = line.geometry.attributes.position;
+      pos.setXYZ(0, a.x, a.y, a.z);
+      pos.setXYZ(1, b.x, b.y, b.z);
+      pos.needsUpdate = true;
+      if (line.userData.dashed) {
+        line.computeLineDistances();
+      }
+    }
+
+    // Helper: Create a 3D right-angle square corner indicator
+    function createRightAngleMarker(colorHex, size = 0.48) {
+      const geo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()
+      ]);
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 });
+      const line = new THREE.Line(geo, mat);
+      line.userData.size = size;
+      return line;
+    }
+
+    function updateRightAngleMarker(marker, corner, dir1, dir2) {
+      const u = dir1.clone().normalize().multiplyScalar(marker.userData.size);
+      const v = dir2.clone().normalize().multiplyScalar(marker.userData.size);
+      const p1 = corner.clone().add(u);
+      const p2 = corner.clone().add(u).add(v);
+      const p3 = corner.clone().add(v);
+      const pos = marker.geometry.attributes.position;
+      pos.setXYZ(0, p1.x, p1.y, p1.z);
+      pos.setXYZ(1, p2.x, p2.y, p2.z);
+      pos.setXYZ(2, p3.x, p3.y, p3.z);
+      pos.needsUpdate = true;
+    }
+
+    // Helper: Create a translucent quad/triangle mesh
+    function createPolygonMesh(colorHex, opacity = 0.32) {
+      const geo = new THREE.BufferGeometry();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.15,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    function setTriangleGeometry(mesh, a, b, c) {
+      const verts = new Float32Array([
+        a.x, a.y, a.z,
+        b.x, b.y, b.z,
+        c.x, c.y, c.z
+      ]);
+      mesh.geometry.setAttribute("position", new THREE.BufferAttribute(verts, 3));
+      mesh.geometry.computeVertexNormals();
+    }
+
+    function setQuadGeometry(mesh, a, b, c, d) {
+      const verts = new Float32Array([
+        a.x, a.y, a.z,  b.x, b.y, b.z,  c.x, c.y, c.z,
+        a.x, a.y, a.z,  c.x, c.y, c.z,  d.x, d.y, d.z
+      ]);
+      mesh.geometry.setAttribute("position", new THREE.BufferAttribute(verts, 3));
+      mesh.geometry.computeVertexNormals();
+    }
+
+    // Helper: Create floating HTML label bound to a 3D position
+    function registerLabel(id, text, bgClass, textClass, offsetY = -16) {
+      const el = document.createElement("div");
+      el.className = `label-3d ${bgClass} ${textClass}`;
+      el.textContent = text;
+      labelsLayerEl.appendChild(el);
+      const entry = { id, el, pos: new THREE.Vector3(), visible: true, offsetY };
+      objs.labels.push(entry);
+      return entry;
+    }
+
+    function initThreeScene() {
+      canvasEl = document.getElementById("three-canvas");
+      wrapperEl = document.getElementById("viewport-wrapper");
+      labelsLayerEl = document.getElementById("labels-layer");
+
+      scene = new THREE.Scene();
+
+      const w = wrapperEl.clientWidth || 600;
+      const h = wrapperEl.clientHeight || 450;
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 150);
+
+      renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+
+      // Lighting
+      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+      const dir1 = new THREE.DirectionalLight(0xffffff, 0.85);
+      dir1.position.set(10, 18, 12);
+      scene.add(dir1);
+      const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.4);
+      dir2.position.set(-12, -8, -10);
+      scene.add(dir2);
+
+      // Subtle reference grid on xy-plane (math z = 0 -> Three.js Y = 0)
+      const grid = new THREE.GridHelper(16, 16, 0x334155, 0x1e293b);
+      grid.material.opacity = 0.45;
+      grid.material.transparent = true;
+      scene.add(grid);
+
+      // Math Coordinate Axes (i, j, k)
+      const axisLen = 6.2;
+      const axisX = createVectorArrow(0xef4444, 0.028); // x (i)
+      updateVectorArrow(axisX, new THREE.Vector3(0, 0, 0), to3D({ x: axisLen, y: 0, z: 0 }));
+      scene.add(axisX);
+
+      const axisY = createVectorArrow(0x22c55e, 0.028); // y (j)
+      updateVectorArrow(axisY, new THREE.Vector3(0, 0, 0), to3D({ x: 0, y: axisLen, z: 0 }));
+      scene.add(axisY);
+
+      const axisZ = createVectorArrow(0x3b82f6, 0.028); // z (k)
+      updateVectorArrow(axisZ, new THREE.Vector3(0, 0, 0), to3D({ x: 0, y: 0, z: axisLen }));
+      scene.add(axisZ);
+
+      // Negative axis faint dashed lines
+      const negX = createSegment(0x475569, true);
+      updateSegment(negX, new THREE.Vector3(0, 0, 0), to3D({ x: -3, y: 0, z: 0 }));
+      scene.add(negX);
+      const negY = createSegment(0x475569, true);
+      updateSegment(negY, new THREE.Vector3(0, 0, 0), to3D({ x: 0, y: -7.5, z: 0 }));
+      scene.add(negY);
+      const negZ = createSegment(0x475569, true);
+      updateSegment(negZ, new THREE.Vector3(0, 0, 0), to3D({ x: 0, y: 0, z: -4.8 }));
+      scene.add(negZ);
+
+      // Key 3D positions
+      const vO = to3D(MATH.O);
+      const vP = to3D(MATH.P);
+      const vQ = to3D(MATH.Q);
+      const vR = to3D(MATH.R);
+      const vS = to3D(MATH.S);
+
+      // Points
+      objs.points.O = createPointSphere(0xf8fafc, 0.16);
+      objs.points.P = createPointSphere(0x38bdf8, 0.18);
+      objs.points.Q = createPointSphere(0xf472b6, 0.18);
+      objs.points.R = createPointSphere(0xfacc15, 0.19);
+      objs.points.S = createPointSphere(0x34d399, 0.18);
+      objs.points.N = createPointSphere(0xfb923c, 0.21);
+
+      objs.points.O.position.copy(vO);
+      objs.points.P.position.copy(vP);
+      objs.points.Q.position.copy(vQ);
+      objs.points.R.position.copy(vR);
+      objs.points.S.position.copy(vS);
+
+      Object.values(objs.points).forEach(pt => scene.add(pt));
+
+      // Core Vectors
+      objs.arrows.OP = createVectorArrow(0x38bdf8, 0.06);
+      objs.arrows.OQ = createVectorArrow(0xf472b6, 0.055);
+      objs.arrows.OR = createVectorArrow(0xfacc15, 0.062);
+      objs.arrows.CROSS = createVectorArrow(0xa855f7, 0.068);
+      objs.arrows.OS = createVectorArrow(0x34d399, 0.062);
+      objs.arrows.PS = createVectorArrow(0xfacc15, 0.042); // Sliding copy of OR for parallelogram
+      objs.arrows.RS = createVectorArrow(0x38bdf8, 0.042); // Sliding copy of OP
+      objs.arrows.ON = createVectorArrow(0xfb923c, 0.065);
+      objs.arrows.NR = createVectorArrow(0x22d3ee, 0.065);
+      objs.arrows.NQ = createVectorArrow(0xc084fc, 0.065);
+      objs.arrows.TARGET_DIR = createVectorArrow(0x4ade80, 0.05); // Direction (11, -25, -10) scaled
+
+      Object.values(objs.arrows).forEach(arr => scene.add(arr));
+
+      // Segments & Infinite normal guide line
+      objs.lines.PQ = createSegment(0xe2e8f0, false);
+      updateSegment(objs.lines.PQ, vP, vQ);
+      scene.add(objs.lines.PQ);
+
+      // Normal line through O along OP x OR
+      objs.lines.normalGuide = createSegment(0xfb923c, true);
+      const nMin = to3D({ x: -0.5 * 6, y: -0.5 * 6, z: -0.5 * -3 });
+      const nMax = to3D({ x: 0.75 * 6, y: 0.75 * 6, z: 0.75 * -3 });
+      updateSegment(objs.lines.normalGuide, nMin, nMax);
+      scene.add(objs.lines.normalGuide);
+
+      // Triangle edge outlines for Part (c)(ii)(2)
+      objs.lines.NP = createSegment(0xfb923c, false);
+      objs.lines.NQedge = createSegment(0xfb923c, false);
+      scene.add(objs.lines.NP);
+      scene.add(objs.lines.NQedge);
+
+      // Right-angle markers
+      objs.lines.raCrossOP = createRightAngleMarker(0xc084fc, 0.55);
+      objs.lines.raCrossOR = createRightAngleMarker(0xc084fc, 0.55);
+      objs.lines.raOR_PQ = createRightAngleMarker(0xfacc15, 0.55);
+      objs.lines.raNR_PQ = createRightAngleMarker(0x22d3ee, 0.6);
+      objs.lines.raNOR = createRightAngleMarker(0xfb923c, 0.45);
+      scene.add(objs.lines.raCrossOP);
+      scene.add(objs.lines.raCrossOR);
+      scene.add(objs.lines.raOR_PQ);
+      scene.add(objs.lines.raNR_PQ);
+      scene.add(objs.lines.raNOR);
+
+      // Surfaces / Polygons
+      objs.meshes.parallelogram = createPolygonMesh(0x10b981, 0.34);
+      objs.meshes.triOPQ = createPolygonMesh(0x38bdf8, 0.25);
+      objs.meshes.triNPQ = createPolygonMesh(0xf97316, 0.3);
+      objs.meshes.triNOR = createPolygonMesh(0xfacc15, 0.38);
+
+      setTriangleGeometry(objs.meshes.triOPQ, vO, vP, vQ);
+      scene.add(objs.meshes.parallelogram);
+      scene.add(objs.meshes.triOPQ);
+      scene.add(objs.meshes.triNPQ);
+      scene.add(objs.meshes.triNOR);
+
+      // Angle Arc Sector for θ = ∠ORN
+      objs.meshes.angleArc = createPolygonMesh(0xfde047, 0.72);
+      scene.add(objs.meshes.angleArc);
+
+      // Floating 3D Labels
+      objs.labelMap = {
+        xAxis: registerLabel("xAxis", "x (i)", "bg-red-500/80", "text-white", 0),
+        yAxis: registerLabel("yAxis", "y (j)", "bg-green-500/80", "text-white", 0),
+        zAxis: registerLabel("zAxis", "z (k)", "bg-blue-500/80", "text-white", 0),
+        O: registerLabel("O", "O(0,0,0)", "bg-slate-800/90 border border-slate-600", "text-white", 16),
+        P: registerLabel("P", "P(1,1,4)", "bg-sky-500/90", "text-slate-950", -18),
+        Q: registerLabel("Q", "Q(5,-7,-4)", "bg-pink-500/90", "text-white", 18),
+        R: registerLabel("R", "R(2,-1,2)", "bg-yellow-400/95", "text-slate-950", -18),
+        S: registerLabel("S", "S(3,0,6)", "bg-emerald-400/95", "text-slate-950", -18),
+        N: registerLabel("N", "N", "bg-orange-400/95", "text-slate-950", -18),
+        CROSS: registerLabel("CROSS", "OP × OR (6,6,-3)", "bg-purple-500/95", "text-white", -16),
+        THETA: registerLabel("THETA", "θ = 33.7°", "bg-amber-300/95", "text-slate-950", 0),
+        ON_LEN: registerLabel("ON_LEN", "ON = 2", "bg-orange-950/90 border border-orange-400/60", "text-orange-200", 0),
+        OR_LEN: registerLabel("OR_LEN", "OR = 3", "bg-yellow-950/90 border border-yellow-400/60", "text-yellow-200", 0)
+      };
+
+      objs.labelMap.xAxis.pos.copy(to3D({ x: axisLen + 0.45, y: 0, z: 0 }));
+      objs.labelMap.yAxis.pos.copy(to3D({ x: 0, y: axisLen + 0.45, z: 0 }));
+      objs.labelMap.zAxis.pos.copy(to3D({ x: 0, y: 0, z: axisLen + 0.45 }));
+      objs.labelMap.O.pos.copy(vO);
+      objs.labelMap.P.pos.copy(vP);
+      objs.labelMap.Q.pos.copy(vQ);
+      objs.labelMap.R.pos.copy(vR);
+      objs.labelMap.S.pos.copy(vS);
+
+      setupOrbitListeners();
+      handleResize();
+      window.addEventListener("resize", handleResize);
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(handleResize).observe(wrapperEl);
+      }
+
+      sceneReady = true;
+    }
+
+    function handleResize() {
+      if (!renderer || !camera || !wrapperEl) return;
+      const w = wrapperEl.clientWidth;
+      const h = wrapperEl.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    function setupOrbitListeners() {
+      canvasEl.addEventListener("mousedown", (e) => {
+        camOrbit.dragging = true;
+        camOrbit.lastX = e.clientX;
+        camOrbit.lastY = e.clientY;
+      });
+      window.addEventListener("mouseup", () => {
+        camOrbit.dragging = false;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!camOrbit.dragging) return;
+        const dx = e.clientX - camOrbit.lastX;
+        const dy = e.clientY - camOrbit.lastY;
+        camOrbit.lastX = e.clientX;
+        camOrbit.lastY = e.clientY;
+        camOrbit.desiredTheta -= dx * 0.0085;
+        camOrbit.desiredPhi = Math.max(0.12, Math.min(Math.PI - 0.12, camOrbit.desiredPhi - dy * 0.0085));
+      });
+
+      canvasEl.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        camOrbit.desiredRadius = Math.max(6.5, Math.min(34, camOrbit.desiredRadius + e.deltaY * 0.012));
+      }, { passive: false });
+
+      // Touch drag & pinch zoom
+      canvasEl.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          camOrbit.dragging = true;
+          camOrbit.lastX = e.touches[0].clientX;
+          camOrbit.lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          camOrbit.dragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          camOrbit.pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      canvasEl.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 1 && camOrbit.dragging) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - camOrbit.lastX;
+          const dy = e.touches[0].clientY - camOrbit.lastY;
+          camOrbit.lastX = e.touches[0].clientX;
+          camOrbit.lastY = e.touches[0].clientY;
+          camOrbit.desiredTheta -= dx * 0.01;
+          camOrbit.desiredPhi = Math.max(0.12, Math.min(Math.PI - 0.12, camOrbit.desiredPhi - dy * 0.01));
+        } else if (e.touches.length === 2) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const delta = camOrbit.pinchDist - dist;
+          camOrbit.pinchDist = dist;
+          camOrbit.desiredRadius = Math.max(6.5, Math.min(34, camOrbit.desiredRadius + delta * 0.04));
+        }
+      }, { passive: false });
+
+      canvasEl.addEventListener("touchend", () => {
+        camOrbit.dragging = false;
+      });
+    }
+
+    function applyCameraPreset(preset) {
+      camOrbit.desiredTarget.copy(preset.target);
+      camOrbit.desiredRadius = preset.radius;
+      camOrbit.desiredTheta = preset.theta;
+      camOrbit.desiredPhi = preset.phi;
+    }
+
+    /* =========================================================================
+       5. DYNAMIC 3D SCENE UPDATE PER STAGE & ANIMATION FRAME
+       ========================================================================= */
+    function buildAngleArcGeometry(center, dirA, dirB, radius = 1.05, segments = 24) {
+      const u = dirA.clone().normalize();
+      const v = dirB.clone().normalize();
+      const angle = Math.acos(Math.max(-1, Math.min(1, u.dot(v))));
+      const normal = new THREE.Vector3().crossVectors(u, v).normalize();
+      if (normal.lengthSq() < 0.0001) return;
+
+      const verts = [];
+      for (let i = 0; i < segments; i++) {
+        const a0 = (i / segments) * angle;
+        const a1 = ((i + 1) / segments) * angle;
+        const p0 = u.clone().applyAxisAngle(normal, a0).multiplyScalar(radius).add(center);
+        const p1 = u.clone().applyAxisAngle(normal, a1).multiplyScalar(radius).add(center);
+        verts.push(center.x, center.y, center.z, p0.x, p0.y, p0.z, p1.x, p1.y, p1.z);
+      }
+      objs.meshes.angleArc.geometry.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+      objs.meshes.angleArc.geometry.computeVertexNormals();
+    }
+
+    function updateSceneObjects(dt) {
+      if (!sceneReady) return;
+
+      // Advance stage entrance animation (0 -> 1 over ~1.1s)
+      if (state.animProgress < 1) {
+        state.animProgress = Math.min(1, state.animProgress + dt * 0.9);
+      }
+      const p = easeOutCubic(state.animProgress);
+
+      // Auto-sweep lambda if enabled
+      if (state.autoSweep && (state.stage === "partCi" || state.stage === "partCii1")) {
+        state.sweepPhase += dt * 1.15;
+        const val = 0.1 + 0.42 * Math.sin(state.sweepPhase);
+        state.lambda = val;
+        document.getElementById("lambda-slider").value = val.toFixed(3);
+        updateLiveLambdaUI();
+      }
+
+      const vO = to3D(MATH.O);
+      const vP = to3D(MATH.P);
+      const vQ = to3D(MATH.Q);
+      const vR = to3D(MATH.R);
+      const vS = to3D(MATH.S);
+      const vCross = to3D(MATH.CROSS);
+      const vPQ = to3D(MATH.PQ);
+
+      const lam = state.lambda;
+      const mathN = { x: 6 * lam, y: 6 * lam, z: -3 * lam };
+      const vN = to3D(mathN);
+
+      // Reset visibility of all optional objects first
+      Object.values(objs.arrows).forEach(a => (a.visible = false));
+      Object.values(objs.meshes).forEach(m => (m.visible = false));
+      objs.lines.PQ.visible = true;
+      objs.lines.normalGuide.visible = false;
+      objs.lines.NP.visible = false;
+      objs.lines.NQedge.visible = false;
+      objs.lines.raCrossOP.visible = false;
+      objs.lines.raCrossOR.visible = false;
+      objs.lines.raOR_PQ.visible = false;
+      objs.lines.raNR_PQ.visible = false;
+      objs.lines.raNOR.visible = false;
+
+      objs.points.O.visible = true;
+      objs.points.P.visible = true;
+      objs.points.Q.visible = true;
+      objs.points.R.visible = true;
+      objs.points.S.visible = false;
+      objs.points.N.visible = false;
+
+      Object.values(objs.labelMap).forEach(l => (l.visible = false));
+      objs.labelMap.xAxis.visible = true;
+      objs.labelMap.yAxis.visible = true;
+      objs.labelMap.zAxis.visible = true;
+      objs.labelMap.O.visible = true;
+      objs.labelMap.P.visible = true;
+      objs.labelMap.Q.visible = true;
+      objs.labelMap.R.visible = true;
+
+      // Always keep OP and OR ready
+      objs.arrows.OP.visible = true;
+      updateVectorArrow(objs.arrows.OP, vO, vP);
+
+      // Stage-specific animations & objects
+      if (state.stage === "given") {
+        // Animate R sliding from P along PQ to the 1:3 point!
+        const rAnim = lerpVec3(vP, vR, p);
+        objs.points.R.position.copy(rAnim);
+        objs.labelMap.R.pos.copy(rAnim);
+
+        objs.arrows.OQ.visible = true;
+        updateVectorArrow(objs.arrows.OQ, vO, vQ);
+
+        objs.arrows.OR.visible = true;
+        updateVectorArrow(objs.arrows.OR, vO, rAnim);
+
+        objs.meshes.triOPQ.visible = true;
+        objs.meshes.triOPQ.material.opacity = 0.14 * p;
+      }
+      else if (state.stage === "partA") {
+        objs.points.R.position.copy(vR);
+        objs.labelMap.R.pos.copy(vR);
+
+        objs.arrows.OR.visible = true;
+        updateVectorArrow(objs.arrows.OR, vO, vR);
+
+        objs.arrows.OQ.visible = true;
+        updateVectorArrow(objs.arrows.OQ, vO, vQ);
+
+        // Animate OP x OR growing out perpendicularly from O
+        const crossTip = lerpVec3(vO, vCross, p);
+        objs.arrows.CROSS.visible = true;
+        updateVectorArrow(objs.arrows.CROSS, vO, crossTip);
+
+        objs.labelMap.CROSS.visible = p > 0.25;
+        objs.labelMap.CROSS.pos.copy(crossTip);
+
+        if (p > 0.45) {
+          objs.lines.raCrossOP.visible = true;
+          updateRightAngleMarker(objs.lines.raCrossOP, vO, vCross, vP);
+          objs.lines.raCrossOR.visible = true;
+          updateRightAngleMarker(objs.lines.raCrossOR, vO, vCross, vR);
+        }
+
+        objs.meshes.triOPQ.visible = true;
+        objs.meshes.triOPQ.material.opacity = 0.16;
+      }
+      else if (state.stage === "partB") {
+        objs.points.R.position.copy(vR);
+        objs.labelMap.R.pos.copy(vR);
+        objs.points.Q.visible = false;
+        objs.labelMap.Q.visible = false;
+        objs.lines.PQ.visible = false;
+
+        objs.arrows.OR.visible = true;
+        updateVectorArrow(objs.arrows.OR, vO, vR);
+
+        // Phase 1 (0..0.6): slide OR to start at P, and OP to start at R
+        const pSlide = easeOutCubic(Math.min(1, state.animProgress / 0.65));
+        const pFill = easeOutCubic(Math.max(0, (state.animProgress - 0.35) / 0.65));
+
+        const psStart = lerpVec3(vO, vP, pSlide);
+        const psEnd = psStart.clone().add(vR);
+        objs.arrows.PS.visible = true;
+        updateVectorArrow(objs.arrows.PS, psStart, psEnd);
+
+        const rsStart = lerpVec3(vO, vR, pSlide);
+        const rsEnd = rsStart.clone().add(vP);
+        objs.arrows.RS.visible = true;
+        updateVectorArrow(objs.arrows.RS, rsStart, rsEnd);
+
+        // Resulting diagonal OS
+        const osTip = lerpVec3(vO, vS, pFill);
+        if (pFill > 0.05) {
+          objs.arrows.OS.visible = true;
+          updateVectorArrow(objs.arrows.OS, vO, osTip);
+        }
+
+        objs.points.S.visible = pSlide > 0.85;
+        objs.labelMap.S.visible = pSlide > 0.85;
+
+        // Parallelogram OPSR fill
+        objs.meshes.parallelogram.visible = pFill > 0.05;
+        setQuadGeometry(objs.meshes.parallelogram, vO, vP, vS, vR);
+        objs.meshes.parallelogram.material.opacity = 0.36 * pFill;
+      }
+      else if (state.stage === "partCi") {
+        objs.points.R.position.copy(vR);
+        objs.labelMap.R.pos.copy(vR);
+
+        objs.arrows.OQ.visible = true;
+        updateVectorArrow(objs.arrows.OQ, vO, vQ);
+        objs.arrows.OR.visible = true;
+        updateVectorArrow(objs.arrows.OR, vO, vR);
+
+        objs.lines.normalGuide.visible = true;
+
+        // Point N along normal line
+        const nCurr = lerpVec3(vO, vN, p);
+        objs.points.N.visible = true;
+        objs.points.N.position.copy(nCurr);
+        objs.labelMap.N.visible = true;
+        objs.labelMap.N.pos.copy(nCurr);
+        objs.labelMap.N.el.textContent = `N (λ=${lam.toFixed(2)})`;
+
+        if (nCurr.length() > 0.05) {
+          objs.arrows.ON.visible = true;
+          updateVectorArrow(objs.arrows.ON, vO, nCurr);
+        }
+
+        // Vector NR
+        objs.arrows.NR.visible = true;
+        updateVectorArrow(objs.arrows.NR, nCurr, vR);
+
+        // Right-angle markers at R: OR ⊥ PQ and NR ⊥ PQ!
+        const dirRQ = new THREE.Vector3().subVectors(vQ, vR);
+        const dirRO = new THREE.Vector3().subVectors(vO, vR);
+        const dirRN = new THREE.Vector3().subVectors(nCurr, vR);
+
+        objs.lines.raOR_PQ.visible = true;
+        updateRightAngleMarker(objs.lines.raOR_PQ, vR, dirRO, dirRQ);
+
+        objs.lines.raNR_PQ.visible = true;
+        updateRightAngleMarker(objs.lines.raNR_PQ, vR, dirRN, dirRQ);
+
+        objs.meshes.triOPQ.visible = true;
+        objs.meshes.triOPQ.material.opacity = 0.16;
+      }
+      else if (state.stage === "partCii1") {
+        objs.points.R.position.copy(vR);
+        objs.labelMap.R.pos.copy(vR);
+
+        objs.arrows.OQ.visible = true;
+        updateVectorArrow(objs.arrows.OQ, vO, vQ);
+        objs.arrows.OR.visible = true;
+        updateVectorArrow(objs.arrows.OR, vO, vR);
+        objs.lines.normalGuide.visible = true;
+
+        // Animate sweeping into current lambda on stage entry
+        const lamStart = -0.25;
+        const currLam = lamStart + (lam - lamStart) * p;
+        const nCurr = to3D({ x: 6 * currLam, y: 6 * currLam, z: -3 * currLam });
+
+        objs.points.N.visible = true;
+        objs.points.N.position.copy(nCurr);
+        objs.labelMap.N.visible = true;
+        objs.labelMap.N.pos.copy(nCurr);
+        objs.labelMap.N.el.textContent = Math.abs(currLam - MATH.EXACT_LAMBDA) < 0.015
+          ? "N (4/3, 4/3, -2/3)"
+          : `N (λ=${currLam.toFixed(2)})`;
+
+        if (nCurr.length() > 0.05) {
+          objs.arrows.ON.visible = true;
+          updateVectorArrow(objs.arrows.ON, vO, nCurr);
+        }
+
+        // Vector NQ
+        objs.arrows.NQ.visible = true;
+        updateVectorArrow(objs.arrows.NQ, nCurr, vQ);
+
+        // Reference parallel vector (1/3)(11, -25, -10) anchored at N
+        const refVec = to3D({ x: 11 / 3, y: -25 / 3, z: -10 / 3 });
+        objs.arrows.TARGET_DIR.visible = true;
+        updateVectorArrow(objs.arrows.TARGET_DIR, nCurr, nCurr.clone().add(refVec));
+
+        // Highlight green when aligned
+        const aligned = Math.abs(currLam - MATH.EXACT_LAMBDA) < 0.015;
+        objs.arrows.NQ.userData.mat.color.setHex(aligned ? 0x34d399 : 0xc084fc);
+        objs.arrows.NQ.userData.mat.emissive.setHex(aligned ? 0x34d399 : 0xc084fc);
+      }
+      else if (state.stage === "partCii2") {
+        // Lock to exact λ = 2/9 for dihedral angle visualization
+        const vNExact = to3D({ x: 4 / 3, y: 4 / 3, z: -2 / 3 });
+        const nAnim = lerpVec3(vO, vNExact, p);
+
+        objs.points.R.position.copy(vR);
+        objs.labelMap.R.pos.copy(vR);
+        objs.points.N.visible = true;
+        objs.points.N.position.copy(nAnim);
+
+        objs.labelMap.N.visible = true;
+        objs.labelMap.N.pos.copy(nAnim);
+        objs.labelMap.N.el.textContent = "N (4/3, 4/3, -2/3)";
+
+        // Vectors ON, OR, NR
+        objs.arrows.OR.visible = true;
+        updateVectorArrow(objs.arrows.OR, vO, vR);
+        if (nAnim.length() > 0.05) {
+          objs.arrows.ON.visible = true;
+          updateVectorArrow(objs.arrows.ON, vO, nAnim);
+        }
+        objs.arrows.NR.visible = true;
+        updateVectorArrow(objs.arrows.NR, nAnim, vR);
+
+        // Two triangles △OPQ and △NPQ
+        objs.meshes.triOPQ.visible = true;
+        objs.meshes.triOPQ.material.opacity = 0.25;
+
+        objs.meshes.triNPQ.visible = true;
+        setTriangleGeometry(objs.meshes.triNPQ, nAnim, vP, vQ);
+        objs.meshes.triNPQ.material.opacity = 0.30;
+
+        objs.lines.NP.visible = true;
+        updateSegment(objs.lines.NP, nAnim, vP);
+        objs.lines.NQedge.visible = true;
+        updateSegment(objs.lines.NQedge, nAnim, vQ);
+
+        // Right-angled triangle △NOR
+        objs.meshes.triNOR.visible = p > 0.2;
+        setTriangleGeometry(objs.meshes.triNOR, vO, nAnim, vR);
+
+        // Right angle at O (∠NOR = 90°)
+        if (p > 0.3) {
+          objs.lines.raNOR.visible = true;
+          updateRightAngleMarker(objs.lines.raNOR, vO, nAnim, vR);
+        }
+
+        // Dihedral angle arc at R between RO and RN
+        if (p > 0.35) {
+          const dirRO = new THREE.Vector3().subVectors(vO, vR);
+          const dirRN = new THREE.Vector3().subVectors(nAnim, vR);
+          objs.meshes.angleArc.visible = true;
+          buildAngleArcGeometry(vR, dirRO, dirRN, 1.15, 24);
+
+          const bisector = dirRO.clone().normalize().add(dirRN.clone().normalize()).normalize();
+          objs.labelMap.THETA.visible = true;
+          objs.labelMap.THETA.pos.copy(vR).addScaledVector(bisector, 1.55);
+
+          objs.labelMap.ON_LEN.visible = true;
+          objs.labelMap.ON_LEN.pos.copy(lerpVec3(vO, nAnim, 0.5));
+          objs.labelMap.OR_LEN.visible = true;
+          objs.labelMap.OR_LEN.pos.copy(lerpVec3(vO, vR, 0.5));
+        }
+      }
+    }
+
+    function updateCameraAndLabels() {
+      // Smooth damped camera orbit interpolation
+      const damp = 0.11;
+      camOrbit.target.lerp(camOrbit.desiredTarget, damp);
+      camOrbit.radius += (camOrbit.desiredRadius - camOrbit.radius) * damp;
+      camOrbit.theta += (camOrbit.desiredTheta - camOrbit.theta) * damp;
+      camOrbit.phi += (camOrbit.desiredPhi - camOrbit.phi) * damp;
+
+      const sinPhi = Math.sin(camOrbit.phi);
+      camera.position.set(
+        camOrbit.target.x + camOrbit.radius * sinPhi * Math.sin(camOrbit.theta),
+        camOrbit.target.y + camOrbit.radius * Math.cos(camOrbit.phi),
+        camOrbit.target.z + camOrbit.radius * sinPhi * Math.cos(camOrbit.theta)
+      );
+      camera.lookAt(camOrbit.target);
+
+      // Project 3D positions to 2D floating HTML badges
+      const w = wrapperEl.clientWidth;
+      const h = wrapperEl.clientHeight;
+      const proj = new THREE.Vector3();
+
+      for (const lbl of objs.labels) {
+        if (!lbl.visible) {
+          lbl.el.style.opacity = "0";
+          continue;
+        }
+        proj.copy(lbl.pos).project(camera);
+        if (proj.z > 1) {
+          lbl.el.style.opacity = "0";
+          continue;
+        }
+        const x = (proj.x * 0.5 + 0.5) * w;
+        const y = (-proj.y * 0.5 + 0.5) * h + lbl.offsetY;
+        lbl.el.style.opacity = "1";
+        lbl.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      }
+    }
+
+    let lastTime = 0;
+    function animateLoop(now) {
+      requestAnimationFrame(animateLoop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+
+      updateSceneObjects(dt);
+      updateCameraAndLabels();
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       6. UI SYNCHRONIZATION, LANGUAGE SWITCHING & LIVE METRICS
+       ========================================================================= */
+    function setStage(stageName, scrollToCard = false) {
+      state.stage = stageName;
+      state.animProgress = 0;
+      state.pqAlignedView = false;
+
+      if (stageName === "partCii2") {
+        state.lambda = MATH.EXACT_LAMBDA;
+        state.autoSweep = false;
+      } else if (stageName === "partCii1") {
+        state.lambda = MATH.EXACT_LAMBDA;
+        document.getElementById("lambda-slider").value = state.lambda.toFixed(3);
+      }
+
+      applyCameraPreset(CAM_PRESETS[stageName] || CAM_PRESETS.given);
+
+      // Update Tab styles
+      document.querySelectorAll(".stage-tab").forEach(btn => {
+        const active = btn.dataset.stage === stageName;
+        btn.className = active
+          ? "stage-tab px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer bg-indigo-600 text-white shadow"
+          : "stage-tab px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white";
+      });
+
+      // Highlight corresponding solution card
+      document.querySelectorAll(".step-card").forEach(card => {
+        card.classList.toggle("active-stage", card.dataset.stage === stageName);
+      });
+
+      if (scrollToCard) {
+        const targetCard = document.getElementById(`card-${stageName}`);
+        if (targetCard && window.innerWidth < 1024) {
+          targetCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+
+      // Show/Hide Lambda Slider Deck & "View Along PQ" button
+      const showLambda = stageName === "partCi" || stageName === "partCii1";
+      const lambdaDeck = document.getElementById("lambda-controls");
+      lambdaDeck.classList.toggle("hidden", !showLambda);
+      lambdaDeck.classList.toggle("flex", showLambda);
+
+      const pqBtn = document.getElementById("btn-pq-cam");
+      pqBtn.classList.toggle("hidden", stageName !== "partCii2");
+
+      updateHUDAndLegend();
+      updateLiveLambdaUI();
+    }
+
+    function updateHUDAndLegend() {
+      const t = I18N[state.lang];
+      const hudData = t.hud[state.stage];
+      document.getElementById("hud-title").textContent = hudData.title;
+      const hudMathEl = document.getElementById("hud-math");
+      hudMathEl.innerHTML = hudData.math;
+      renderMathIn(hudMathEl);
+
+      // Update View Along PQ button text
+      document.getElementById("txt-pq-cam").textContent = state.pqAlignedView ? t.view3D : t.viewAlongPQ;
+      document.getElementById("txt-auto-sweep").textContent = state.autoSweep ? t.pauseSweep : t.autoSweep;
+
+      // Dynamic Legend pills relevant to current stage
+      const legendEl = document.getElementById("legend-bar");
+      const items = [];
+      const dot = (hex, label) => `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${hex}"></span>${label}</span>`;
+
+      if (state.stage === "given") {
+        items.push(dot("#38bdf8", t.legend.OP), dot("#f472b6", t.legend.OQ), dot("#facc15", t.legend.OR));
+      } else if (state.stage === "partA") {
+        items.push(dot("#38bdf8", t.legend.OP), dot("#facc15", t.legend.OR), dot("#a855f7", t.legend.cross));
+      } else if (state.stage === "partB") {
+        items.push(dot("#38bdf8", t.legend.OP), dot("#facc15", t.legend.OR), dot("#34d399", t.legend.OS));
+      } else if (state.stage === "partCi") {
+        items.push(dot("#facc15", t.legend.OR), dot("#fb923c", "ON = λ(OP×OR)"), dot("#22d3ee", t.legend.NR));
+      } else if (state.stage === "partCii1") {
+        items.push(dot("#c084fc", t.legend.NQ), dot("#4ade80", "⅓(11, -25, -10)"));
+      } else if (state.stage === "partCii2") {
+        items.push(dot("#38bdf8", "△OPQ"), dot("#f97316", "△NPQ"), dot("#facc15", t.legend.planes));
+      }
+      legendEl.innerHTML = items.join("");
+    }
+
+    function updateLiveLambdaUI() {
+      const lam = state.lambda;
+      const isExact = Math.abs(lam - MATH.EXACT_LAMBDA) < 0.008;
+      const lamDisplay = document.getElementById("lambda-val-display");
+      lamDisplay.textContent = isExact ? "2/9 ≈ 0.222" : lam.toFixed(3);
+
+      const metricsEl = document.getElementById("live-vector-metrics");
+      if (state.stage === "partCi") {
+        const nrx = (2 - 6 * lam).toFixed(2);
+        const nry = (-1 - 6 * lam).toFixed(2);
+        const nrz = (2 + 3 * lam).toFixed(2);
+        const labelDot = state.lang === "zh" ? "數量積恆為零" : "Dot Product";
+        metricsEl.innerHTML = `
+          <div><span class="text-slate-400">$\\overrightarrow{NR} = $</span> <span class="text-cyan-300 font-mono">(${nrx}, ${nry}, ${nrz})</span></div>
+          <div><span class="text-slate-400">${labelDot}: </span> <span class="text-emerald-400 font-bold">$\\overrightarrow{NR}\\cdot\\overrightarrow{PQ} = 0.00$ ✓</span></div>
+        `;
+        renderMathIn(metricsEl);
+      } else if (state.stage === "partCii1") {
+        const nqx = (5 - 6 * lam).toFixed(2);
+        const nqy = (-7 - 6 * lam).toFixed(2);
+        const nqz = (-4 + 3 * lam).toFixed(2);
+        const ratioX = ((5 - 6 * lam) / 11).toFixed(3);
+        const ratioZ = ((-4 + 3 * lam) / -10).toFixed(3);
+        const statusText = isExact
+          ? (state.lang === "zh" ? "完全平行！μ = -25 ✓" : "Parallel! μ = -25 ✓")
+          : (state.lang === "zh" ? "未平行（調整 λ 至 2/9）" : "Not parallel (set λ = 2/9)");
+        metricsEl.innerHTML = `
+          <div><span class="text-slate-400">$\\overrightarrow{NQ} =$</span> <span class="font-mono text-purple-300">(${nqx}, ${nqy}, ${nqz})</span></div>
+          <div class="${isExact ? 'text-emerald-400 font-bold' : 'text-amber-300'}">$\\frac{x}{11}=${ratioX},\\; \\frac{z}{-10}=${ratioZ}$ • ${statusText}</div>
+        `;
+        renderMathIn(metricsEl);
+      }
+    }
+
+    function renderLanguage() {
+      const t = I18N[state.lang];
+      document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : "en";
+
+      document.getElementById("header-title").textContent = t.headerTitle;
+      document.getElementById("header-subtitle").textContent = t.headerSubtitle;
+      document.getElementById("lang-btn-text").textContent = t.langBtnText;
+      document.getElementById("txt-replay").textContent = t.replay;
+      document.getElementById("txt-reset-cam").textContent = t.resetCam;
+      document.getElementById("drag-hint").textContent = t.dragHint;
+      document.getElementById("txt-snap-exact").textContent = t.snapExact;
+
+      const lblLambda = document.getElementById("lbl-lambda-ctrl");
+      lblLambda.innerHTML = t.lblLambda;
+      renderMathIn(lblLambda);
+
+      // Tabs
+      document.querySelectorAll(".stage-tab").forEach(btn => {
+        btn.textContent = t.tabs[btn.dataset.stage];
+      });
+
+      // Badges & Marks
+      document.getElementById("badge-question").textContent = t.badgeQuestion;
+      document.getElementById("badge-visualize-given").textContent = t.badgeOverview;
+      document.getElementById("badge-interactive-ci").textContent = t.badgeInteractiveCi;
+      document.getElementById("badge-interactive-cii1").textContent = t.badgeInteractiveCii1;
+      document.querySelectorAll('[data-i18n-marks="2"]').forEach(el => (el.textContent = t.marks2));
+      document.querySelectorAll('[data-i18n-marks="8"]').forEach(el => (el.textContent = t.marks8));
+
+      // Question & Solutions HTML
+      document.getElementById("question-body").innerHTML = t.questionHTML;
+      document.getElementById("title-partA").innerHTML = t.titles.partA;
+      document.getElementById("title-partB").innerHTML = t.titles.partB;
+      document.getElementById("title-partCi").innerHTML = t.titles.partCi;
+      document.getElementById("title-partCii1").innerHTML = t.titles.partCii1;
+      document.getElementById("title-partCii2").innerHTML = t.titles.partCii2;
+
+      document.getElementById("content-partA").innerHTML = t.solutions.partA;
+      document.getElementById("content-partB").innerHTML = t.solutions.partB;
+      document.getElementById("content-partCi").innerHTML = t.solutions.partCi;
+      document.getElementById("content-partCii1").innerHTML = t.solutions.partCii1;
+      document.getElementById("content-partCii2").innerHTML = t.solutions.partCii2;
+
+      // Render all LaTeX inside main content
+      renderMathIn(document.querySelector("main"));
+
+      updateHUDAndLegend();
+      updateLiveLambdaUI();
+    }
+
+    /* =========================================================================
+       7. EVENT BINDINGS & STARTUP
+       ========================================================================= */
+    function bindUIEvents() {
+      // Language Toggle Button
+      document.getElementById("lang-toggle-btn").addEventListener("click", () => {
+        state.lang = state.lang === "en" ? "zh" : "en";
+        renderLanguage();
+      });
+
+      // Stage Tabs
+      document.querySelectorAll(".stage-tab").forEach(btn => {
+        btn.addEventListener("click", () => setStage(btn.dataset.stage, true));
+      });
+
+      // Solution Cards click -> sync 3D stage
+      document.querySelectorAll(".step-card").forEach(card => {
+        card.addEventListener("click", () => {
+          if (state.stage !== card.dataset.stage) {
+            setStage(card.dataset.stage, false);
+          }
+        });
+      });
+
+      // Replay Animation
+      document.getElementById("btn-replay").addEventListener("click", () => {
+        state.animProgress = 0;
+      });
+
+      // Reset Camera
+      document.getElementById("btn-reset-cam").addEventListener("click", () => {
+        state.pqAlignedView = false;
+        applyCameraPreset(CAM_PRESETS[state.stage] || CAM_PRESETS.given);
+        updateHUDAndLegend();
+      });
+
+      // Toggle View Along PQ (Edge-On Dihedral Angle)
+      document.getElementById("btn-pq-cam").addEventListener("click", () => {
+        state.pqAlignedView = !state.pqAlignedView;
+        applyCameraPreset(state.pqAlignedView ? CAM_PRESETS.alongPQ : CAM_PRESETS.partCii2);
+        updateHUDAndLegend();
+      });
+
+      // Lambda Slider
+      document.getElementById("lambda-slider").addEventListener("input", (e) => {
+        state.autoSweep = false;
+        state.lambda = parseFloat(e.target.value);
+        updateHUDAndLegend();
+        updateLiveLambdaUI();
+      });
+
+      // Auto Animate Lambda
+      document.getElementById("btn-toggle-auto").addEventListener("click", () => {
+        state.autoSweep = !state.autoSweep;
+        updateHUDAndLegend();
+      });
+
+      // Snap Lambda = 2/9
+      document.getElementById("btn-snap-exact").addEventListener("click", () => {
+        state.autoSweep = false;
+        state.lambda = MATH.EXACT_LAMBDA;
+        document.getElementById("lambda-slider").value = state.lambda.toFixed(3);
+        updateHUDAndLegend();
+        updateLiveLambdaUI();
+      });
+    }
+
+    // Start everything cleanly after window load (ensuring KaTeX & Three.js are ready)
+    window.onload = function () {
+      initThreeScene();
+      bindUIEvents();
+      renderLanguage();
+      setStage("given", false);
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
